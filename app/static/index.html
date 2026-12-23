@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MySQL 分库跨库检索工具</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="logo">🔎</span>
+        <div>
+          <h1>MySQL 分库跨库检索工具</h1>
+          <p class="subtitle">自动发现分库 · 多线程并发查询 · 结果汇总 · 全程只读</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="verBadge" class="badge">v—</span>
+        <span class="badge ok">只读保护</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- ① 连接配置 -->
+    <section class="card">
+      <div class="card-head">
+        <h2><span class="step">①</span> 数据库连接配置</h2>
+        <button class="ghost" id="toggleConfig">收起</button>
+      </div>
+      <div class="card-body" id="configBody">
+        <div class="grid">
+          <label>主机地址<input id="cfg_host" type="text" placeholder="127.0.0.1" /></label>
+          <label>端口<input id="cfg_port" type="number" min="1" max="65535" placeholder="3306" /></label>
+          <label>用户名<input id="cfg_user" type="text" placeholder="readonly_user" /></label>
+          <label>密码<input id="cfg_password" type="password" placeholder="只读账号密码" /></label>
+          <label>字符集<input id="cfg_charset" type="text" placeholder="utf8mb4" /></label>
+          <label>分库名正则<input id="cfg_db_regex" type="text" placeholder="^intellect_box_[0-9]+$" /></label>
+          <label>连接超时(秒)<input id="cfg_connect_timeout" type="number" min="1" max="60" /></label>
+          <label>查询超时(秒)<input id="cfg_read_timeout" type="number" min="1" max="600" /></label>
+          <label>默认并发数<input id="cfg_concurrency" type="number" min="1" max="64" /></label>
+          <label>默认最大返回行数<input id="cfg_max_rows" type="number" min="1" max="10000" /></label>
+        </div>
+        <div class="toolbar">
+          <button class="primary" id="btnSaveConfig">保存配置</button>
+          <button id="btnTest">测试连接</button>
+          <span id="connStatus" class="status"></span>
+        </div>
+        <p class="hint">
+          提示:强烈建议使用<b>只读权限账号</b>;并发数建议从 10~15 起步,根据 MySQL 负载再逐步调整。
+          分库名正则默认匹配 <code>intellect_box_1</code> … <code>intellect_box_500</code>。
+        </p>
+      </div>
+    </section>
+
+    <!-- ② 跨库查询 -->
+    <section class="card">
+      <div class="card-head">
+        <h2><span class="step">②</span> 跨库查询</h2>
+        <span class="muted" id="dbCountTip">尚未发现分库</span>
+      </div>
+      <div class="card-body">
+        <label class="block-label">查询 SQL(只允许单条 SELECT / WITH 语句,表名无需带库名前缀)</label>
+        <textarea id="sqlInput" rows="4" placeholder="SELECT id, username FROM user WHERE type = 3;"></textarea>
+
+        <div class="inline-options">
+          <label class="inline">客户名称查询 SQL(可选,逐库执行取首列首行)
+            <input id="customerSql" type="text" placeholder="SELECT name FROM company LIMIT 1" />
+          </label>
+        </div>
+
+        <div class="range-row">
+          <span class="block-label">查询范围</span>
+          <div class="radios">
+            <label><input type="radio" name="rangeMode" value="all" checked /> 全部分库</label>
+            <label><input type="radio" name="rangeMode" value="range" /> 编号范围</label>
+            <label><input type="radio" name="rangeMode" value="manual" /> 手动勾选</label>
+          </div>
+          <div class="range-inputs" id="rangeInputs" hidden>
+            <input id="range_min" type="number" min="1" placeholder="起始编号" />
+            <span>~</span>
+            <input id="range_max" type="number" min="1" placeholder="结束编号" />
+          </div>
+          <div class="manual-box" id="manualBox" hidden>
+            <div class="manual-head">
+              <button class="ghost" id="btnSelectAll">全选</button>
+              <button class="ghost" id="btnClearAll">清空</button>
+            </div>
+            <div class="manual-list" id="dbCheckList"></div>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <label class="inline">并发数<input id="q_concurrency" type="number" min="1" max="64" /></label>
+          <label class="inline">最大返回行数<input id="q_max_rows" type="number" min="1" max="10000" /></label>
+          <button class="primary" id="btnRun">开始查询</button>
+          <button id="btnCancel" disabled>取消查询</button>
+          <span class="status" id="runStatus"></span>
+        </div>
+
+        <div class="progress-wrap" id="progressWrap" hidden>
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="progress-meta">
+            <span id="progressText">0 / 0</span>
+            <span id="progressTime"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ③ 结果 -->
+    <section class="card" id="resultCard" hidden>
+      <div class="card-head">
+        <h2><span class="step">③</span> 查询结果</h2>
+        <div class="toolbar">
+          <label class="inline"><input type="checkbox" id="onlyMatched" /> 只显示有匹配的库</label>
+          <button class="ghost" id="btnExport">导出 CSV</button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="chips" id="summaryChips"></div>
+        <div class="table-wrap">
+          <table id="resultTable">
+            <thead><tr id="resultHead"></tr></thead>
+            <tbody id="resultBody"></tbody>
+          </table>
+        </div>
+
+        <div class="pager" id="pager">
+          <span class="muted" id="pageInfo">共 0 条</span>
+          <div class="pager-btns">
+            <button id="pageFirst">首页</button>
+            <button id="pagePrev">上一页</button>
+            <span class="page-num" id="pageNum">1 / 1</span>
+            <button id="pageNext">下一页</button>
+            <button id="pageLast">末页</button>
+            <span class="page-jump">跳至 <input id="pageJump" type="number" min="1" /> 页</span>
+            <button id="pageGo">跳转</button>
+          </div>
+        </div>
+
+        <p class="muted" id="tableTip"></p>
+
+        <details id="failDetails" class="fail-box">
+          <summary>失败 / 异常分库 <span id="failCount">0</span> 个</summary>
+          <ul id="failList"></ul>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="footer">MySQL 分库跨库检索工具 · 仅用于只读数据排查 · 禁止任何写操作</footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

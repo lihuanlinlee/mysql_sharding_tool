@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.uv-cache/
+uv.lock
+
+# 本地配置(含数据库密码,切勿提交)
+config.json
+
+# 编辑器
+.idea/
+.vscode/

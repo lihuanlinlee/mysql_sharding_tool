@@ -1,4 +1,4 @@
-"""启动入口:python run.py [--host 0.0.0.0] [--port 8000] [--open]
+"""启动入口:python run.py [--host 0.0.0.0] [--port 8001] [--open]
 
 等价于 uvicorn app.main:app
 """
@@ -18,7 +18,7 @@ ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 def main() -> None:
     parser = argparse.ArgumentParser(description="MySQL 分库跨库检索工具")
     parser.add_argument("--host", default="127.0.0.1", help="监听地址(默认 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8000, help="监听端口(默认 8000)")
+    parser.add_argument("--port", type=int, default=8001, help="监听端口(默认 8001)")
     parser.add_argument("--open", action="store_true", help="启动后自动打开浏览器")
     parser.add_argument("--reload", action="store_true", help="开发模式:代码变更自动重载")
     args = parser.parse_args()
